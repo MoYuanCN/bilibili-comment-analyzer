@@ -4,7 +4,7 @@
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-v1.1.0-green.svg)](https://github.com/sansan0/bilibili-comment-analyzer)
+[![Version](https://img.shields.io/badge/version-v1.2.0-green.svg)](https://github.com/sansan0/bilibili-comment-analyzer)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](https://github.com/sansan0/bilibili-comment-analyzer)
 
 </div>
@@ -57,6 +57,10 @@
 
 ## 🔄 更新日志
 
+### v1.2.0 (2026-11-26)
+
+1. 支持下载动态（图文/转发/专栏）的评论区，支持 opus 链接、短链接、OP 号或纯数字动态 ID
+
 ### v1.1.0 (2025-06-14)
 
 1. 词云增加根据筛选条件一键复制评论的功能，感谢@潇湘 在公众号的支持而开发
@@ -67,7 +71,7 @@
 
 ## ✨ 核心功能
 
-- **单视频深度分析** - 支持 BV 号、EP 号、SS 号，完整获取评论数据
+- **单视频深度分析** - 支持 BV 号、EP 号、SS 号、动态（opus），完整获取评论数据
 - **UP 主批量分析** - 一键分析多个视频内容
 - **全国热力地图** - 基于 IP 属地生成省份级评论分布图
 - **多维度统计** - 按评论数、用户数、点赞数展示地域差异
@@ -107,6 +111,7 @@ poetry run python run.py
 2. 输入目标内容：
    - 视频：BV 号（如 BV1xx411c7mD）
    - 番剧：EP 号（如 EP123456）或 SS 号
+   - 动态：opus 链接（如 https://www.bilibili.com/opus/1273491978361765937）、OP 号或纯数字动态 ID
    - 支持直接粘贴完整链接
 3. 选择评论排序方式（按时间/点赞数/回复数）
 4. 勾选「生成评论地区分布地图」

@@ -3,3 +3,5 @@
 _data/
 build/
 poetry.lock
+.venv-build/
+*.egg-info/

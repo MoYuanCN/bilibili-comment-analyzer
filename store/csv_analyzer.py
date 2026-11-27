@@ -217,7 +217,7 @@ def generate_map_from_csv(csv_file_path: str, output_dir: str) -> bool:
 
         # 方法1: 尝试从CSV文件所在的目录名称中提取标题
         parent_dir = csv_path.parent.name
-        if parent_dir.startswith("BV"):
+        if parent_dir.startswith(("BV", "EP", "OP")):
             extracted_title = extract_title_from_dirname(parent_dir)
             if extracted_title:
                 video_title = extracted_title

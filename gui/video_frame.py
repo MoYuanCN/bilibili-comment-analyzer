@@ -28,7 +28,12 @@ class VideoFrame(ttk.Frame):
     """视频评论下载界面"""
 
     # 内容类型显示名称映射
-    CONTENT_TYPE_NAMES = {"video": "视频", "bangumi": "番剧剧集", "season": "番剧季度"}
+    CONTENT_TYPE_NAMES = {
+        "video": "视频",
+        "bangumi": "番剧剧集",
+        "season": "番剧季度",
+        "opus": "动态",
+    }
 
     def __init__(self, parent):
         """初始化界面"""
@@ -49,8 +54,8 @@ class VideoFrame(ttk.Frame):
         input_frame = ttk.LabelFrame(self, text="输入")
         input_frame.pack(fill=tk.X, padx=10, pady=3)
 
-        # BV号/EP号/SS号输入
-        ttk.Label(input_frame, text="视频BV号/番剧EP号/番剧SS号:").grid(
+        # BV号/EP号/SS号/动态输入
+        ttk.Label(input_frame, text="视频BV号/番剧EP号/番剧SS号/动态:").grid(
             row=0, column=0, padx=5, pady=3, sticky=tk.W
         )
         self.bvid_var = tk.StringVar()
@@ -84,6 +89,16 @@ class VideoFrame(ttk.Frame):
             ss_hint_frame, text="番剧季度：https://www.bilibili.com/bangumi/play/"
         ).pack(side=tk.LEFT)
         ttk.Label(ss_hint_frame, text="ssxxxxx", font=bold_font).pack(side=tk.LEFT)
+
+        # 动态示例
+        op_hint_frame = ttk.Frame(input_frame)
+        op_hint_frame.grid(row=3, column=2, padx=5, pady=0, sticky=tk.W)
+        ttk.Label(
+            op_hint_frame, text="动态：https://www.bilibili.com/opus/"
+        ).pack(side=tk.LEFT)
+        ttk.Label(op_hint_frame, text="1273491978361765937", font=bold_font).pack(
+            side=tk.LEFT
+        )
 
         # 评论排序方式
         ttk.Label(input_frame, text="评论排序:").grid(
@@ -319,10 +334,10 @@ class VideoFrame(ttk.Frame):
             self.log(f"打开目录失败: {e}", "error")
 
     def validate_input(self):
-        """验证输入 - 支持BV号、EP号和SS号"""
+        """验证输入 - 支持BV号、EP号、SS号和动态OP号"""
         input_text = self.bvid_var.get().strip()
         if not input_text:
-            messagebox.showerror("错误", "请输入视频BV号、番剧EP号或番剧SS号")
+            messagebox.showerror("错误", "请输入视频BV号、番剧EP号、番剧SS号或动态链接")
             return False
 
         try:
@@ -368,10 +383,27 @@ class VideoFrame(ttk.Frame):
                         return False
                     self.content_type = "season"
                     self.identifier = f"SS{season_id}"
+                elif input_text.startswith("OP") or input_text.startswith("op"):
+                    # OP号格式（动态）
+                    opus_id = input_text[2:]
+                    if not opus_id.isdigit():
+                        messagebox.showerror("错误", "OP号格式不正确，应为'OP'+数字")
+                        return False
+                    self.content_type = "opus"
+                    self.identifier = f"OP{opus_id}"
+                elif input_text.isdigit():
+                    # 纯数字默认为动态ID
+                    self.content_type = "opus"
+                    self.identifier = f"OP{input_text}"
                 else:
                     messagebox.showerror(
                         "错误",
-                        "输入格式不正确。请输入：\n• BV号（如：BV1xx411c7mD）\n• EP号（如：EP123456）\n• SS号（如：SS12345）\n• 完整链接",
+                        "输入格式不正确。请输入：\n"
+                        "• BV号（如：BV1xx411c7mD）\n"
+                        "• EP号（如：EP123456）\n"
+                        "• SS号（如：SS12345）\n"
+                        "• OP号或动态链接（如：https://www.bilibili.com/opus/1273491978361765937）\n"
+                        "• 完整链接",
                     )
                     return False
 
@@ -697,7 +729,7 @@ class VideoFrame(ttk.Frame):
             content_type = self.content_type
 
             self.log(
-                f"开始获取{('视频' if content_type == 'video' else '番剧')} {identifier} 的评论"
+                f"开始获取{self.get_content_type_name()} {identifier} 的评论"
             )
 
             # 获取内容信息
@@ -716,16 +748,22 @@ class VideoFrame(ttk.Frame):
             aid = data.get("aid")
             content_title = data.get("title", "未知内容")
 
-            if not aid:
-                self.log("无法获取有效的AID", "error")
+            # 动态使用 comment_id_str 作为评论区ID，评论类型为 comment_type
+            if content_type == "opus":
+                oid = str(data.get("oid") or aid or "")
+                comment_type = int(data.get("comment_type") or 11)
+            else:
+                oid = str(aid) if aid else ""
+                comment_type = 1
+
+            if not oid:
+                self.log("无法获取有效的评论区ID", "error")
                 return
 
-            oid = str(aid)
-
             self.log(
-                f"获取到{('视频' if content_type == 'video' else '番剧')}信息: {content_title}"
+                f"获取到{self.get_content_type_name()}信息: {content_title}"
             )
-            self.log(f"AID: {aid}")
+            self.log(f"评论区ID: {oid} (type={comment_type})")
 
             # 检查是否已经存在包含标题的目录
             base_output_dir = Path(self.config.get("output", ""))
@@ -763,11 +801,11 @@ class VideoFrame(ttk.Frame):
                     self.log(f"保存内容信息失败: {e}")
 
             self.log(
-                f"开始获取{('视频' if content_type == 'video' else '番剧')} {identifier} ({video_title}) 的评论"
+                f"开始获取{self.get_content_type_name()} {identifier} ({video_title}) 的评论"
             )
 
             # 获取评论总数
-            total = self.api.fetch_comment_count(oid)
+            total = self.api.fetch_comment_count(oid, comment_type)
             if total == 0:
                 self.log("未找到评论或获取评论数失败")
                 return
@@ -781,6 +819,7 @@ class VideoFrame(ttk.Frame):
             recorded_map = {}
             stat_map = {}
             offset_str = ""
+            reached_end = False
 
             # 从配置获取重试相关参数
             max_retries = self.config.get("max_retries", 3)
@@ -788,6 +827,10 @@ class VideoFrame(ttk.Frame):
 
             # 用于跟踪连续获取到的空页面数量
             consecutive_empty_pages = 0
+
+            # 连续请求失败的页数上限，避免因风控/限流导致无限翻页
+            consecutive_failed_pages = 0
+            consecutive_failed_limit = max(consecutive_empty_limit, 3)
 
             while not self.stop_flag:
                 reply_collection = []
@@ -811,7 +854,11 @@ class VideoFrame(ttk.Frame):
                 # 请求评论并处理重试
                 while retry_count < max_retries and not success and not self.stop_flag:
                     cmt_info = self.api.fetch_comments(
-                        oid, round_num, self.corder_var.get(), offset_str
+                        oid,
+                        round_num,
+                        self.corder_var.get(),
+                        offset_str,
+                        comment_type,
                     )
 
                     # 检查API请求是否成功
@@ -834,11 +881,17 @@ class VideoFrame(ttk.Frame):
                             break
 
                     replies = cmt_info.get("data", {}).get("replies", [])
+                    cursor = cmt_info.get("data", {}).get("cursor") or {}
+                    reached_end = bool(cursor.get("is_end"))
 
                     # 处理空页面情况
                     if not replies:
                         consecutive_empty_pages += 1
                         retry_count += 1
+
+                        if reached_end:
+                            self.log("已到达评论列表末尾")
+                            break
 
                         if retry_count < max_retries:
                             retry_delay = self.config.get("request_retry_delay", 5.0)
@@ -858,30 +911,41 @@ class VideoFrame(ttk.Frame):
                     else:
                         # 获取到了评论，重置连续空页面计数
                         consecutive_empty_pages = 0
+                        consecutive_failed_pages = 0
                         success = True
 
                         offset_str = (
-                            cmt_info.get("data", {})
-                            .get("cursor", {})
-                            .get("pagination_reply", {})
-                            .get("next_offset", "")
+                            cursor.get("pagination_reply", {}).get("next_offset", "")
                         )
+                        reached_end = bool(cursor.get("is_end"))
                         reply_collection.extend(replies)
 
                 # 如果用户停止了下载或达到了连续空页面的限制，则跳出主循环
-                if self.stop_flag or (
-                    consecutive_empty_pages >= consecutive_empty_limit and not success
-                ):
-                    if self.stop_flag:
-                        self.log("用户停止了下载")
-                    else:
-                        self.log(
-                            f"连续 {consecutive_empty_pages} 页未获取到评论，停止获取"
-                        )
+                if self.stop_flag:
+                    self.log("用户停止了下载")
+                    break
+
+                if reached_end and not success:
+                    self.log(
+                        f"{self.get_content_type_name()} {identifier} ({video_title}) 的评论获取完成"
+                    )
+                    break
+
+                if consecutive_empty_pages >= consecutive_empty_limit and not success:
+                    self.log(
+                        f"连续 {consecutive_empty_pages} 页未获取到评论，停止获取"
+                    )
                     break
 
                 # 如果请求失败且已重试达到上限，继续下一轮循环（尝试下一页）
                 if not success:
+                    consecutive_failed_pages += 1
+                    if consecutive_failed_pages >= consecutive_failed_limit:
+                        self.log(
+                            f"连续 {consecutive_failed_pages} 页请求失败，可能是触发风控或网络异常，停止获取",
+                            "error",
+                        )
+                        break
                     continue
 
                 # 获取子评论
@@ -896,7 +960,7 @@ class VideoFrame(ttk.Frame):
                     else:
                         # 需要额外获取子评论
                         sub_replies = self.fetch_sub_comments(
-                            oid, reply.get("rpid"), identifier
+                            oid, reply.get("rpid"), identifier, comment_type
                         )
                         reply_collection.extend(sub_replies)
 
@@ -974,6 +1038,13 @@ class VideoFrame(ttk.Frame):
                 # 更新进度条
                 self.progress_var.set(min(100, downloaded_count / total * 100))
 
+                # 接口已明确返回列表末尾，停止翻页
+                if reached_end:
+                    self.log(
+                        f"{self.get_content_type_name()} {identifier} ({video_title}) 的评论获取完成"
+                    )
+                    break
+
             # 生成地图
             if self.mapping_var.get() and stat_map:
                 self.log(f"统计到 {len(stat_map)} 个地区的数据")
@@ -1006,8 +1077,8 @@ class VideoFrame(ttk.Frame):
             self.log(f"下载过程中出错: {e}")
             logger.exception("下载评论出错")
 
-    def fetch_sub_comments(self, oid, rpid, identifier):
-        """获取子评论 - 更新以使用统一标识符"""
+    def fetch_sub_comments(self, oid, rpid, identifier, comment_type=1):
+        """获取子评论"""
         page = 1
         all_replies = []
 
@@ -1015,63 +1086,23 @@ class VideoFrame(ttk.Frame):
             while not self.stop_flag:
                 self.log(f"获取评论 {rpid} 的子评论，第 {page} 页")
 
-                # 构建请求参数
-                params = {
-                    "oid": oid,
-                    "type": "1",
-                    "root": str(rpid),
-                    "ps": "20",
-                    "pn": str(page),
-                }
+                sub_cmt_info = self.api.fetch_sub_comments(
+                    oid, rpid, page, comment_type
+                )
 
-                # 使用类似主评论的请求方式
-                try:
-                    # 尝试使用requests库
-                    import requests
-
-                    headers = {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0",
-                        "Referer": f"https://www.bilibili.com/{'video' if self.content_type == 'video' else 'bangumi/play'}/{identifier}",
-                        "Origin": "https://www.bilibili.com",
-                        "Accept": "application/json, text/plain, */*",
-                    }
-
-                    if self.api.cookie:
-                        headers["Cookie"] = self.api.cookie
-
-                    # 请求前添加延迟
-                    self.api.sleep_between_requests()
-
-                    url = "https://api.bilibili.com/x/v2/reply/reply?" + "&".join(
-                        [f"{k}={v}" for k, v in params.items()]
+                if sub_cmt_info.get("code") != 0:
+                    self.log(
+                        f"获取子评论失败: {sub_cmt_info.get('message', '未知错误')}"
                     )
-                    response = requests.get(url, headers=headers)
-
-                    if response.status_code == 200:
-                        data = response.json()
-
-                        if data.get("code") != 0:
-                            self.log(
-                                f"获取子评论失败: {data.get('message', '未知错误')}"
-                            )
-                            break
-
-                        replies = data.get("data", {}).get("replies", [])
-
-                        if not replies:
-                            break
-
-                        all_replies.extend(replies)
-                        page += 1
-                    else:
-                        self.log(f"获取子评论请求失败，状态码: {response.status_code}")
-                        break
-
-                except Exception as e:
-                    self.log(f"获取子评论出错: {e}")
-                    # 请求失败添加重试延迟
-                    self.api.sleep_between_requests("retry")
                     break
+
+                replies = sub_cmt_info.get("data", {}).get("replies", [])
+
+                if not replies:
+                    break
+
+                all_replies.extend(replies)
+                page += 1
 
         except Exception as e:
             self.log(f"子评论处理过程中出错: {e}")

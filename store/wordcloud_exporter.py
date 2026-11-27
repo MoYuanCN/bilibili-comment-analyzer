@@ -966,7 +966,7 @@ def generate_wordcloud_from_csv(csv_file_path: str, output_dir: str) -> bool:
 
         # 方法1: 从目录名提取标题
         parent_dir = csv_path.parent.name
-        if parent_dir.startswith("BV") or parent_dir.startswith("EP"):
+        if parent_dir.startswith(("BV", "EP", "OP")):
             try:
                 from api.bilibili_api import extract_title_from_dirname
 

@@ -200,7 +200,11 @@ class BrowseFrame(ttk.Frame):
             else:
                 # 统计目录内容
                 bv_folders = list(output_path.glob("BV*_*"))
-                valid_folders = [f for f in bv_folders if f.is_dir()]
+                op_folders = list(output_path.glob("OP*_*"))
+                ep_folders = list(output_path.glob("EP*_*"))
+                valid_folders = [
+                    f for f in bv_folders + ep_folders + op_folders if f.is_dir()
+                ]
 
                 if valid_folders:
                     self.dir_status_var.set(
@@ -325,6 +329,11 @@ class BrowseFrame(ttk.Frame):
             if item.is_dir():
                 content_folders.append(item)
 
+        # 查找OP开头的动态文件夹
+        for item in output_dir.glob("OP*_*"):
+            if item.is_dir():
+                content_folders.append(item)
+
         if not content_folders:
             ttk.Label(self.scrollable_frame, text="未找到已下载的项目").pack(
                 padx=20, pady=20
@@ -354,6 +363,9 @@ class BrowseFrame(ttk.Frame):
             elif identifier.startswith("EP"):
                 content_type = "番剧"
                 content_type_icon = "📺"
+            elif identifier.startswith("OP"):
+                content_type = "动态"
+                content_type_icon = "📝"
             else:
                 continue  # 跳过不识别的格式
 
